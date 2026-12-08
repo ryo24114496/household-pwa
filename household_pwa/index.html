@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172b4d">
+<meta name="description" content="iPhone内にデータを保存する家計簿アプリ">
+<title>家計簿ダッシュボード</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+<div class="app">
+<header class="header"><div><p class="eyebrow">PERSONAL FINANCE</p><h1>家計簿ダッシュボード</h1></div>
+<div class="month-picker"><label for="monthPicker">表示年月</label><input id="monthPicker" type="month"></div></header>
+<main>
+<section class="summary-grid">
+<article class="summary-card income"><span>収入</span><strong id="incomeTotal">¥0</strong><small>選択月の収入合計</small></article>
+<article class="summary-card expense"><span>支出</span><strong id="expenseTotal">¥0</strong><small>選択月の支出合計</small></article>
+<article class="summary-card balance"><span>収支</span><strong id="balanceTotal">¥0</strong><small id="savingsRate">貯蓄率 0%</small></article>
+</section>
+<section class="charts-grid">
+<article class="panel"><div class="panel-title"><div><p class="eyebrow">BREAKDOWN</p><h2>支出カテゴリ内訳</h2></div></div>
+<div class="chart-box"><canvas id="categoryCanvas" aria-label="支出カテゴリ円グラフ"></canvas><p class="chart-empty" id="categoryEmpty">この月の支出データはありません</p></div><div id="categoryLegend" class="legend"></div></article>
+<article class="panel"><div class="panel-title"><div><p class="eyebrow">MONTHLY TREND</p><h2>直近6か月の収支推移</h2></div></div>
+<div class="chart-box trend-box"><canvas id="trendCanvas" aria-label="月別収支棒グラフ"></canvas></div><div class="chart-legend"><span><i class="dot income-dot"></i>収入</span><span><i class="dot expense-dot"></i>支出</span></div></article>
+</section>
+<section class="panel"><div class="panel-title"><div><p class="eyebrow">NEW TRANSACTION</p><h2>収支を登録</h2></div></div>
+<form id="entryForm"><div class="form-grid">
+<label>日付<input type="date" id="entryDate" required></label>
+<fieldset class="type-field"><legend>区分</legend><label><input type="radio" name="type" value="expense" checked> 支出</label><label><input type="radio" name="type" value="income"> 収入</label></fieldset>
+<label>カテゴリ<input id="category" list="categoryOptions" maxlength="40" placeholder="例：食費" required><datalist id="categoryOptions">
+<option>給与</option><option>賞与</option><option>副収入</option><option>住宅ローン</option><option>食費</option><option>日用品</option><option>光熱費</option><option>通信費</option><option>交通費</option><option>医療費</option><option>保険</option><option>娯楽</option><option>その他</option></datalist></label>
+<label>金額（円）<input type="number" id="amount" min="1" step="1" inputmode="numeric" placeholder="例：3500" required></label>
+<label class="wide">メモ（任意）<input id="memo" maxlength="100" placeholder="例：スーパーで買い物"></label>
+</div><button class="primary-button" type="submit">＋ 明細を登録</button><p id="formMessage" class="message" role="status"></p></form></section>
+<section class="panel"><div class="panel-title"><div><p class="eyebrow">TRANSACTIONS</p><h2>明細一覧</h2></div><span id="transactionCount" class="count">0件</span></div><div id="transactionList" class="transaction-list"><p class="empty-list">明細はまだありません</p></div></section>
+<section class="panel"><div class="panel-title"><div><p class="eyebrow">BACKUP & RESTORE</p><h2>CSVバックアップ</h2></div></div>
+<p class="backup-note">データはこのiPhoneのブラウザ内（IndexedDB）に保存されます。機種変更やSafariのデータ消去に備え、定期的にCSVを書き出してください。</p>
+<div class="backup-actions"><button id="exportButton" class="secondary-button" type="button">CSVを書き出す</button><label class="secondary-button import-button">CSVを読み込む<input id="importFile" type="file" accept=".csv,text/csv"></label></div><p id="backupMessage" class="message" role="status"></p></section>
+</main><footer>家計簿データは外部サーバーへ送信されません。</footer>
+</div><script src="./js/app.js"></script>
+</body></html>

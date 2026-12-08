@@ -1,0 +1,93 @@
+const DB_NAME="household-dashboard-db",DB_VERSION=1,STORE="transactions";
+const COLORS=["#5279c7","#55a88d","#e6ad59","#d97878","#8b79bd","#75a9c7","#a5b36b","#b2a4a0","#d18ab2","#8c9aa8"];
+let db;
+const $=id=>document.getElementById(id);
+const yen=n=>"¥"+Number(n||0).toLocaleString("ja-JP");
+function todayISO(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+function thisMonth(){return todayISO().slice(0,7);}
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE)){const s=d.createObjectStore(STORE,{keyPath:"id"});s.createIndex("date","date",{unique:false});}};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+function getAll(){return new Promise((resolve,reject)=>{const r=db.transaction(STORE).objectStore(STORE).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+function save(row){return new Promise((resolve,reject)=>{const t=db.transaction(STORE,"readwrite");t.objectStore(STORE).put(row);t.oncomplete=resolve;t.onerror=()=>reject(t.error);});}
+function remove(id){return new Promise((resolve,reject)=>{const t=db.transaction(STORE,"readwrite");t.objectStore(STORE).delete(id);t.oncomplete=resolve;t.onerror=()=>reject(t.error);});}
+function replaceAll(rows){return new Promise((resolve,reject)=>{const t=db.transaction(STORE,"readwrite"),s=t.objectStore(STORE);s.clear();rows.forEach(x=>s.put(x));t.oncomplete=resolve;t.onerror=()=>reject(t.error);});}
+function uid(){return crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random().toString(16).slice(2)}`;}
+
+async function refresh(){
+ const month=$("monthPicker").value||thisMonth(),all=await getAll(),rows=all.filter(x=>x.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
+ const income=rows.filter(x=>x.type==="income").reduce((s,x)=>s+x.amount,0),expense=rows.filter(x=>x.type==="expense").reduce((s,x)=>s+x.amount,0),balance=income-expense;
+ $("incomeTotal").textContent=yen(income);$("expenseTotal").textContent=yen(expense);$("balanceTotal").textContent=(balance>0?"+":"")+yen(balance);
+ $("balanceTotal").style.color=balance<0?"var(--red)":"var(--blue)";$("savingsRate").textContent=`貯蓄率 ${income?(balance/income*100).toFixed(1):"0.0"}%`;
+ drawCategory(rows);drawTrend(all,month);drawTransactions(rows);
+}
+function drawCategory(rows){
+ const totals=new Map();rows.filter(x=>x.type==="expense").forEach(x=>totals.set(x.category,(totals.get(x.category)||0)+x.amount));
+ const entries=[...totals.entries()].sort((a,b)=>b[1]-a[1]),canvas=$("categoryCanvas"),ctx=canvas.getContext("2d"),rect=canvas.getBoundingClientRect(),dpr=devicePixelRatio||1;
+ canvas.width=Math.max(1,Math.floor(rect.width*dpr));canvas.height=Math.max(1,Math.floor(rect.height*dpr));ctx.scale(dpr,dpr);ctx.clearRect(0,0,rect.width,rect.height);
+ $("categoryEmpty").style.display=entries.length?"none":"block";$("categoryLegend").replaceChildren();if(!entries.length)return;
+ const cx=rect.width/2,cy=rect.height/2,r=Math.min(rect.width,rect.height)*.37,total=entries.reduce((s,x)=>s+x[1],0);let a=-Math.PI/2;
+ entries.forEach(([name,value],i)=>{const b=a+value/total*Math.PI*2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,a,b);ctx.closePath();ctx.fillStyle=COLORS[i%COLORS.length];ctx.fill();a=b;
+ const item=document.createElement("span");item.className="legend-item";const sw=document.createElement("i");sw.className="swatch";sw.style.background=COLORS[i%COLORS.length];item.append(sw,document.createTextNode(`${name} ${Math.round(value/total*100)}%`));$("categoryLegend").append(item);});
+ ctx.globalCompositeOperation="destination-out";ctx.beginPath();ctx.arc(cx,cy,r*.61,0,Math.PI*2);ctx.fill();ctx.globalCompositeOperation="source-over";
+ ctx.fillStyle="#26364d";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold 14px sans-serif";ctx.fillText(yen(total),cx,cy);
+}
+function drawTrend(all,selected){
+ const [y,m]=selected.split("-").map(Number),months=[];
+ for(let i=5;i>=0;i--){const d=new Date(y,m-1-i,1);months.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`);}
+ const data=months.map(key=>{const a=all.filter(x=>x.date.startsWith(key));return{label:`${Number(key.slice(5))}月`,income:a.filter(x=>x.type==="income").reduce((s,x)=>s+x.amount,0),expense:a.filter(x=>x.type==="expense").reduce((s,x)=>s+x.amount,0)};});
+ const c=$("trendCanvas"),ctx=c.getContext("2d"),r=c.getBoundingClientRect(),dpr=devicePixelRatio||1;c.width=Math.max(1,Math.floor(r.width*dpr));c.height=Math.max(1,Math.floor(r.height*dpr));ctx.scale(dpr,dpr);ctx.clearRect(0,0,r.width,r.height);
+ const l=48,right=10,top=14,bottom=32,w=r.width-l-right,h=r.height-top-bottom,max=Math.max(10000,...data.flatMap(x=>[x.income,x.expense]))*1.12;
+ ctx.font="10px sans-serif";ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillStyle="#8793a3";ctx.strokeStyle="#edf0f4";
+ for(let i=0;i<=4;i++){const yy=top+h-i*h/4;ctx.beginPath();ctx.moveTo(l,yy);ctx.lineTo(r.width-right,yy);ctx.stroke();const v=max*i/4;ctx.fillText(v>=10000?`${Math.round(v/10000)}万`:"0",l-7,yy);}
+ const group=w/data.length,bw=Math.min(19,group*.27);
+ data.forEach((x,i)=>{const center=l+group*(i+.5),ih=x.income/max*h,eh=x.expense/max*h;ctx.fillStyle="#55a88d";ctx.fillRect(center-bw-2,top+h-ih,bw,ih);ctx.fillStyle="#df8585";ctx.fillRect(center+2,top+h-eh,bw,eh);ctx.fillStyle="#788597";ctx.textAlign="center";ctx.textBaseline="top";ctx.fillText(x.label,center,top+h+9);});
+}
+function drawTransactions(rows){
+ const list=$("transactionList");list.replaceChildren();$("transactionCount").textContent=`${rows.length}件`;
+ if(!rows.length){const p=document.createElement("p");p.className="empty-list";p.textContent="この月の明細はまだありません";list.append(p);return;}
+ rows.forEach(row=>{const item=document.createElement("div");item.className="transaction-row";const date=document.createElement("span");date.className="tx-date";date.textContent=row.date.slice(5).replace("-","/");
+ const desc=document.createElement("span");desc.className="tx-description";const cat=document.createElement("span");cat.className="tx-category";cat.textContent=row.category;desc.append(cat);
+ if(row.memo){const memo=document.createElement("small");memo.className="tx-memo";memo.textContent=row.memo;desc.append(memo);}
+ const amount=document.createElement("span");amount.className=`tx-amount ${row.type}`;amount.textContent=`${row.type==="income"?"+":"−"}${yen(row.amount)}`;
+ const del=document.createElement("button");del.className="delete-button";del.type="button";del.textContent="×";del.setAttribute("aria-label","明細を削除");del.addEventListener("click",async()=>{if(confirm("この明細を削除しますか？")){await remove(row.id);await refresh();}});
+ item.append(date,desc,amount,del);list.append(item);});
+}
+$("entryForm").addEventListener("submit",async e=>{
+ e.preventDefault();const msg=$("formMessage");msg.className="message";msg.textContent="";
+ const date=$("entryDate").value,category=$("category").value.trim(),amount=Number($("amount").value),type=document.querySelector('input[name="type"]:checked').value;
+ if(!date||!category||!Number.isSafeInteger(amount)||amount<=0){msg.classList.add("error");msg.textContent="日付・カテゴリ・金額を正しく入力してください。";return;}
+ await save({id:uid(),date,type,category,amount,memo:$("memo").value.trim()});$("monthPicker").value=date.slice(0,7);$("amount").value="";$("memo").value="";msg.textContent="登録しました。";await refresh();
+});
+$("monthPicker").addEventListener("change",refresh);
+function csvEscape(v){const s=String(v??"");return /[",\r\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;}
+function toCSV(rows){const head=["id","date","type","category","memo","amount"];return "\uFEFF"+[head,...rows.map(x=>head.map(k=>x[k]??""))].map(a=>a.map(csvEscape).join(",")).join("\r\n");}
+$("exportButton").addEventListener("click",async()=>{
+ const rows=await getAll(),blob=new Blob([toCSV(rows)],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=`household_${todayISO()}.csv`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);$("backupMessage").textContent=`${rows.length}件を書き出しました。`;
+});
+function parseCSV(text){
+ const out=[];let row=[],cell="",quoted=false;
+ for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}
+ else if(c==='"')quoted=true;else if(c===","){row.push(cell);cell="";}else if(c==="\n"){row.push(cell);out.push(row);row=[];cell="";}else if(c!=="\r")cell+=c;}
+ if(cell.length||row.length){row.push(cell);out.push(row);}if(quoted)throw new Error("CSVの引用符が正しく閉じられていません。");return out;
+}
+$("importFile").addEventListener("change",async e=>{
+ const file=e.target.files[0];if(!file)return;const msg=$("backupMessage");msg.className="message";msg.textContent="";
+ try{
+  const parsed=parseCSV((await file.text()).replace(/^\uFEFF/,""));if(!parsed.length)throw new Error("CSVが空です。");
+  const header=parsed[0].map(x=>x.trim()),required=["date","type","category","amount"];
+  if(!required.every(x=>header.includes(x)))throw new Error("列名が対応していません。アプリから書き出したCSVを使用してください。");
+  const imported=[];
+  for(const cells of parsed.slice(1)){if(cells.every(x=>!x.trim()))continue;const obj=Object.fromEntries(header.map((k,i)=>[k,cells[i]??""]));
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(obj.date)||!["income","expense"].includes(obj.type)||!obj.category.trim()||!Number.isSafeInteger(Number(obj.amount))||Number(obj.amount)<=0)throw new Error("CSV内に不正なデータ行があります。読み込みを中止しました。");
+   imported.push({id:obj.id||uid(),date:obj.date,type:obj.type,category:obj.category,amount:Number(obj.amount),memo:obj.memo??obj.description??""});
+  }
+  if(!confirm(`${imported.length}件を読み込みます。\n現在のデータは置き換えられます。続けますか？`))return;
+  await replaceAll(imported);await refresh();msg.textContent=`${imported.length}件を読み込みました。`;
+ }catch(err){msg.classList.add("error");msg.textContent=err.message||"CSVを読み込めませんでした。";}finally{e.target.value="";}
+});
+let resizeTimer;window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(refresh,150);});
+(async function init(){
+ $("monthPicker").value=thisMonth();$("entryDate").value=todayISO();
+ try{db=await openDB();await refresh();}catch(err){alert("データベースを開けませんでした。Safariでアプリを開き直してください。");console.error(err);}
+ if("serviceWorker" in navigator){try{await navigator.serviceWorker.register("./service-worker.js");}catch(err){console.warn("Service Worker registration failed",err);}}
+})();
