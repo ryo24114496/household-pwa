@@ -78,3 +78,87 @@
 [hidden] {
   display: none !important;
 }
+/* 定期項目管理 */
+.recurring-list {
+  display: grid;
+  gap: 10px;
+}
+
+.recurring-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+
+.recurring-info {
+  min-width: 0;
+}
+
+.recurring-name {
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.recurring-detail {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.recurring-amount {
+  font-size: 13px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.recurring-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.recurring-actions button {
+  border: 0;
+  border-radius: 7px;
+  padding: 7px 10px;
+  background: #edf2f8;
+  color: #30425d;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.recurring-actions button.delete {
+  background: #fff0f0;
+  color: var(--red);
+}
+
+.recurring-status {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #e8f6ef;
+  color: var(--green);
+  font-size: 10px;
+}
+
+.recurring-status.inactive {
+  background: #f0f1f3;
+  color: #8793a3;
+}
+
+@media(max-width:520px) {
+  .recurring-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .recurring-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
