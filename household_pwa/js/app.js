@@ -56,7 +56,32 @@ async function drawRecurringItems(){
     list.append(p);
     return;
   }
+// 定期項目フォームを初期状態にする
+function resetRecurringForm(){
+  $("recurringForm").reset();
+  $("recurringId").value="";
+  $("recurringStartMonth").value=thisMonth();
+  $("recurringEndMonth").value="";
+  $("recurringAmount").value="";
 
+  document.querySelector(
+    'input[name="recurringType"][value="expense"]'
+  ).checked=true;
+}
+
+// 追加フォームを開く
+$("addRecurringButton").addEventListener("click",()=>{
+  resetRecurringForm();
+  $("recurringForm").hidden=false;
+  $("recurringName").focus();
+});
+
+// キャンセルボタン
+$("cancelRecurringButton").addEventListener("click",()=>{
+  $("recurringForm").hidden=true;
+  $("recurringForm").reset();
+});
+  
   items.forEach(item=>{
     const row=document.createElement("div");
     row.className="recurring-row";
