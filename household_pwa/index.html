@@ -71,9 +71,57 @@
     毎月の収支に登録する項目を管理できます。
   </p>
 
-  <div id="recurringList" class="recurring-list">
+    <div id="recurringList" class="recurring-list">
     <p class="empty-list">定期項目はまだありません</p>
   </div>
+
+  <!-- 定期項目の追加・編集フォーム -->
+  <form id="recurringForm" hidden>
+    <input type="hidden" id="recurringId">
+
+    <div class="form-grid">
+      <label>
+        項目名
+        <input id="recurringName" maxlength="40" placeholder="例：住宅ローン" required>
+      </label>
+
+      <label>
+        カテゴリ
+        <input id="recurringCategory" maxlength="40" placeholder="例：住宅ローン" required>
+      </label>
+
+      <fieldset class="type-field">
+        <legend>区分</legend>
+        <label><input type="radio" name="recurringType" value="expense" checked> 支出</label>
+        <label><input type="radio" name="recurringType" value="income"> 収入</label>
+      </fieldset>
+
+      <label>
+        金額（円）
+        <input type="number" id="recurringAmount" min="1" step="1" inputmode="numeric" placeholder="空欄なら毎月入力">
+      </label>
+
+      <label>
+        開始月
+        <input type="month" id="recurringStartMonth" required>
+      </label>
+
+      <label>
+        終了月（任意）
+        <input type="month" id="recurringEndMonth">
+      </label>
+    </div>
+
+    <p class="backup-note">
+      金額を空欄にすると、毎月金額を入力する方式になります。
+      金額を設定すると、毎月自動登録する方式になります。
+    </p>
+
+    <div class="backup-actions">
+      <button class="primary-button" type="submit">保存する</button>
+      <button class="secondary-button" id="cancelRecurringButton" type="button">キャンセル</button>
+    </div>
+  </form>
 
   <p id="recurringMessage" class="message" role="status"></p>
 </section>
