@@ -74,6 +74,7 @@ async function handleSession(session) {
     showAuthMessage("ログイン情報を確認しています。", false);
     await ensureHousehold();
     showApp(true);
+    await refresh();
     showAuthMessage("", false);
   } catch (error) {
     showApp(false);
@@ -122,7 +123,9 @@ logoutButton.addEventListener("click", async () => {
 authElement("appSection").prepend(logoutButton);
 
 supabaseClient.auth.onAuthStateChange((_event, session) => {
-  handleSession(session);
+  setTimeout(() => {
+    handleSession(session);
+  }, 0);
 });
 
 (async () => {
