@@ -1,16 +1,106 @@
-const DB_NAME="household-dashboard-db",DB_VERSION=1,STORE="transactions";
 const COLORS=["#5279c7","#55a88d","#e6ad59","#d97878","#8b79bd","#75a9c7","#a5b36b","#b2a4a0","#d18ab2","#8c9aa8"];
 let db;
 const $=id=>document.getElementById(id);
 const yen=n=>"¥"+Number(n||0).toLocaleString("ja-JP");
 function todayISO(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
 function thisMonth(){return todayISO().slice(0,7);}
-function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE)){const s=d.createObjectStore(STORE,{keyPath:"id"});s.createIndex("date","date",{unique:false});}};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 function getAll(){return new Promise((resolve,reject)=>{const r=db.transaction(STORE).objectStore(STORE).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 function save(row){return new Promise((resolve,reject)=>{const t=db.transaction(STORE,"readwrite");t.objectStore(STORE).put(row);t.oncomplete=resolve;t.onerror=()=>reject(t.error);});}
 function remove(id){return new Promise((resolve,reject)=>{const t=db.transaction(STORE,"readwrite");t.objectStore(STORE).delete(id);t.oncomplete=resolve;t.onerror=()=>reject(t.error);});}
 function replaceAll(rows){return new Promise((resolve,reject)=>{const t=db.transaction(STORE,"readwrite"),s=t.objectStore(STORE);s.clear();rows.forEach(x=>s.put(x));t.oncomplete=resolve;t.onerror=()=>reject(t.error);});}
-function uid(){return crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random().toString(16).slice(2)}`;}
+const COLORS=["#5279c7","#55a88d","#e6ad59","#d97878","#8b79bd","#75a9c7","#a5b36b","#b2a4a0","#d18ab2","#8c9aa8"];
+
+const $=id=>document.getElementById(id);
+
+const yen=n=>"¥"+Number(n||0).toLocaleString("ja-JP");
+
+function todayISO(){
+  const d=new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+
+function thisMonth(){
+  return todayISO().slice(0,7);
+}
+
+function requireHouseholdId(){
+  if(!window.currentHouseholdId){
+    throw new Error("世帯情報が確認できません。再ログインしてください。");
+  }
+  return window.currentHouseholdId;
+}
+
+async function getAll(){
+  const householdId=requireHouseholdId();
+
+  const {data,error}=await supabaseClient
+    .from("transactions")
+    .select("*")
+    .eq("household_id",householdId)
+    .order("transaction_date",{ascending:false});
+
+  if(error) throw error;
+
+  return data.map(row=>({
+    id:row.id,
+    date:row.transaction_date,
+    type:row.type,
+    category:row.category,
+    amount:Number(row.amount),
+    memo:row.memo||""
+  }));
+}
+
+async function save(row){
+  const householdId=requireHouseholdId();
+
+  const {error}=await supabaseClient
+    .from("transactions")
+    .insert({
+      household_id:householdId,
+      transaction_date:row.date,
+      type:row.type,
+      category:row.category,
+      amount:row.amount,
+      memo:row.memo||null
+    });
+
+  if(error) throw error;
+}
+
+async function remove(id){
+  const householdId=requireHouseholdId();
+
+  const {error}=await supabaseClient
+    .from("transactions")
+    .delete()
+    .eq("id",id)
+    .eq("household_id",householdId);
+
+  if(error) throw error;
+}
+
+async function replaceAll(rows){
+  const householdId=requireHouseholdId();
+
+  const records=rows.map(row=>({
+    transaction_date:row.date,
+    type:row.type,
+    category:row.category,
+    amount:row.amount,
+    memo:row.memo||null
+  }));
+
+  const {error}=await supabaseClient.rpc(
+    "replace_household_transactions",
+    {
+      p_household_id:householdId,
+      p_rows:records
+    }
+  );
+
+  if(error) throw error;
+}
 
 async function refresh(){
  const month=$("monthPicker").value||thisMonth(),all=await getAll(),rows=all.filter(x=>x.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
@@ -48,14 +138,76 @@ function drawTransactions(rows){
  const desc=document.createElement("span");desc.className="tx-description";const cat=document.createElement("span");cat.className="tx-category";cat.textContent=row.category;desc.append(cat);
  if(row.memo){const memo=document.createElement("small");memo.className="tx-memo";memo.textContent=row.memo;desc.append(memo);}
  const amount=document.createElement("span");amount.className=`tx-amount ${row.type}`;amount.textContent=`${row.type==="income"?"+":"−"}${yen(row.amount)}`;
- const del=document.createElement("button");del.className="delete-button";del.type="button";del.textContent="×";del.setAttribute("aria-label","明細を削除");del.addEventListener("click",async()=>{if(confirm("この明細を削除しますか？")){await remove(row.id);await refresh();}});
+ const del=document.createElement("button");
+del.className="delete-button";
+del.type="button";
+del.textContent="×";
+del.setAttribute("aria-label","明細を削除");
+
+del.addEventListener("click",async()=>{
+  if(!confirm("この明細を削除しますか？")) return;
+
+  del.disabled=true;
+
+  try{
+    await remove(row.id);
+    await refresh();
+
+  }catch(error){
+    console.error("Transaction delete failed:",error);
+    alert("削除できませんでした。通信状態やログイン状態を確認してください。");
+
+  }finally{
+    del.disabled=false;
+  }
+});
  item.append(date,desc,amount,del);list.append(item);});
 }
 $("entryForm").addEventListener("submit",async e=>{
- e.preventDefault();const msg=$("formMessage");msg.className="message";msg.textContent="";
- const date=$("entryDate").value,category=$("category").value.trim(),amount=Number($("amount").value),type=document.querySelector('input[name="type"]:checked').value;
- if(!date||!category||!Number.isSafeInteger(amount)||amount<=0){msg.classList.add("error");msg.textContent="日付・カテゴリ・金額を正しく入力してください。";return;}
- await save({id:uid(),date,type,category,amount,memo:$("memo").value.trim()});$("monthPicker").value=date.slice(0,7);$("amount").value="";$("memo").value="";msg.textContent="登録しました。";await refresh();
+  e.preventDefault();
+
+  const msg=$("formMessage");
+  msg.className="message";
+  msg.textContent="";
+
+  const date=$("entryDate").value;
+  const category=$("category").value.trim();
+  const amount=Number($("amount").value);
+  const type=document.querySelector('input[name="type"]:checked').value;
+
+  if(!date||!category||!Number.isSafeInteger(amount)||amount<=0){
+    msg.classList.add("error");
+    msg.textContent="日付・カテゴリ・金額を正しく入力してください。";
+    return;
+  }
+
+  const submitButton=e.submitter;
+  if(submitButton) submitButton.disabled=true;
+
+  try{
+    await save({
+      date,
+      type,
+      category,
+      amount,
+      memo:$("memo").value.trim()
+    });
+
+    $("monthPicker").value=date.slice(0,7);
+    $("amount").value="";
+    $("memo").value="";
+
+    msg.textContent="登録しました。";
+    await refresh();
+
+  }catch(error){
+    console.error("Transaction save failed:",error);
+    msg.classList.add("error");
+    msg.textContent="登録できませんでした。通信状態やログイン状態を確認してください。";
+
+  }finally{
+    if(submitButton) submitButton.disabled=false;
+  }
 });
 $("monthPicker").addEventListener("change",refresh);
 function csvEscape(v){const s=String(v??"");return /[",\r\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;}
@@ -87,7 +239,14 @@ $("importFile").addEventListener("change",async e=>{
 });
 let resizeTimer;window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(refresh,150);});
 (async function init(){
- $("monthPicker").value=thisMonth();$("entryDate").value=todayISO();
- try{db=await openDB();await refresh();}catch(err){alert("データベースを開けませんでした。Safariでアプリを開き直してください。");console.error(err);}
- if("serviceWorker" in navigator){try{await navigator.serviceWorker.register("./service-worker.js");}catch(err){console.warn("Service Worker registration failed",err);}}
+  $("monthPicker").value=thisMonth();
+  $("entryDate").value=todayISO();
+
+  if("serviceWorker" in navigator){
+    try{
+      await navigator.serviceWorker.register("./service-worker.js");
+    }catch(err){
+      console.warn("Service Worker registration failed",err);
+    }
+  }
 })();
