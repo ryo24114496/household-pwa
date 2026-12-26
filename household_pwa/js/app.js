@@ -466,13 +466,18 @@ async function updateTransaction(id,row){
 async function remove(id){
   const householdId=requireHouseholdId();
 
-  const {error}=await supabaseClient
+  const {data,error}=await supabaseClient
     .from("transactions")
     .delete()
     .eq("id",id)
-    .eq("household_id",householdId);
+    .eq("household_id",householdId)
+    .select("id");
 
   if(error) throw error;
+
+  if(!data||data.length===0){
+    throw new Error("削除対象が見つからないか、削除権限がありません。");
+  }
 }
 
 async function replaceAll(rows){
