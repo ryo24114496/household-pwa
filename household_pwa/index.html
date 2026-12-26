@@ -55,6 +55,28 @@
 <label>金額（円）<input type="number" id="amount" min="1" step="1" inputmode="numeric" placeholder="例：3500" required></label>
 <label class="wide">メモ（任意）<input id="memo" maxlength="100" placeholder="例：スーパーで買い物"></label>
 </div><button class="primary-button" type="submit">＋ 明細を登録</button><p id="formMessage" class="message" role="status"></p></form></section>
+<!-- 定期項目管理 -->
+<section class="panel" id="recurringPanel">
+  <div class="panel-title">
+    <div>
+      <p class="eyebrow">RECURRING ITEMS</p>
+      <h2>定期項目の管理</h2>
+    </div>
+    <button id="addRecurringButton" class="secondary-button" type="button">
+      ＋ 追加
+    </button>
+  </div>
+
+  <p class="backup-note">
+    毎月の収支に登録する項目を管理できます。
+  </p>
+
+  <div id="recurringList" class="recurring-list">
+    <p class="empty-list">定期項目はまだありません</p>
+  </div>
+
+  <p id="recurringMessage" class="message" role="status"></p>
+</section>
 <section class="panel"><div class="panel-title"><div><p class="eyebrow">TRANSACTIONS</p><h2>明細一覧</h2></div><span id="transactionCount" class="count">0件</span></div><div id="transactionList" class="transaction-list"><p class="empty-list">明細はまだありません</p></div></section>
 <section class="panel"><div class="panel-title"><div><p class="eyebrow">BACKUP & RESTORE</p><h2>CSVバックアップ</h2></div></div>
 <p class="backup-note">データはこのiPhoneのブラウザ内（IndexedDB）に保存されます。機種変更やSafariのデータ消去に備え、定期的にCSVを書き出してください。</p>
