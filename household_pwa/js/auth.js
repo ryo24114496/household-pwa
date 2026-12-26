@@ -66,16 +66,30 @@ async function ensureHousehold() {
 async function handleSession(session) {
   if (!session) {
     householdPromise = null;
+    window.currentHouseholdId = null;
     showApp(false);
+    window.dispatchEvent(new Event("household-cleared"));
     return;
   }
 
   try {
     showAuthMessage("ログイン情報を確認しています。", false);
-    await ensureHousehold();
+
+    const householdId = await ensureHousehold();
+
+    window.currentHouseholdId = householdId;
+
     showApp(true);
+
+    window.dispatchEvent(
+      new CustomEvent("household-ready", {
+        detail: { householdId }
+      })
+    );
+
     await refresh();
     showAuthMessage("", false);
+
   } catch (error) {
     showApp(false);
     showAuthMessage(
