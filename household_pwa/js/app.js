@@ -18,6 +18,82 @@ function requireHouseholdId(){
   return window.currentHouseholdId;
 }
 
+// 定期項目を取得
+async function getRecurringItems(){
+  const householdId=requireHouseholdId();
+
+  const {data,error}=await supabaseClient
+    .from("recurring_items")
+    .select("*")
+    .eq("household_id",householdId)
+    .order("created_at",{ascending:true});
+
+  if(error) throw error;
+
+  return data.map(row=>({
+    id:row.id,
+    name:row.name,
+    type:row.type,
+    category:row.category,
+    amount:row.amount===null?null:Number(row.amount),
+    startMonth:row.start_month,
+    endMonth:row.end_month,
+    active:row.active
+  }));
+}
+
+// 定期項目を画面に表示
+async function drawRecurringItems(){
+  const list=$("recurringList");
+  const items=await getRecurringItems();
+
+  list.replaceChildren();
+
+  if(!items.length){
+    const p=document.createElement("p");
+    p.className="empty-list";
+    p.textContent="定期項目はまだありません";
+    list.append(p);
+    return;
+  }
+
+  items.forEach(item=>{
+    const row=document.createElement("div");
+    row.className="recurring-row";
+
+    const info=document.createElement("div");
+    info.className="recurring-info";
+
+    const name=document.createElement("div");
+    name.className="recurring-name";
+    name.textContent=item.name;
+
+    const detail=document.createElement("div");
+    detail.className="recurring-detail";
+    detail.textContent=
+      `${item.type==="income"?"収入":"支出"}・${item.category}・`+
+      `${item.amount===null?"毎月金額入力":"毎月自動登録"}`;
+
+    const status=document.createElement("span");
+    status.className="recurring-status";
+    status.textContent=item.active?"有効":"停止中";
+
+    if(!item.active){
+      status.classList.add("inactive");
+    }
+
+    info.append(name,detail,status);
+
+    const amount=document.createElement("div");
+    amount.className="recurring-amount";
+    amount.textContent=
+      item.amount===null?"金額未設定":yen(item.amount);
+
+    row.append(info,amount);
+    list.append(row);
+  });
+}
+
 async function getAll(){
   const householdId=requireHouseholdId();
 
@@ -96,6 +172,7 @@ async function refresh(){
  $("incomeTotal").textContent=yen(income);$("expenseTotal").textContent=yen(expense);$("balanceTotal").textContent=(balance>0?"+":"")+yen(balance);
  $("balanceTotal").style.color=balance<0?"var(--red)":"var(--blue)";$("savingsRate").textContent=`貯蓄率 ${income?(balance/income*100).toFixed(1):"0.0"}%`;
  drawCategory(rows);drawTrend(all,month);drawTransactions(rows);
+ await drawRecurringItems();
 }
 function drawCategory(rows){
  const totals=new Map();rows.filter(x=>x.type==="expense").forEach(x=>totals.set(x.category,(totals.get(x.category)||0)+x.amount));
