@@ -1,15 +1,5 @@
+const $=id=>document.getElementById(id);
 const COLORS=["#5279c7","#55a88d","#e6ad59","#d97878","#8b79bd","#75a9c7","#a5b36b","#b2a4a0","#d18ab2","#8c9aa8"];
-let db;
-const $=id=>document.getElementById(id);
-const yen=n=>"¥"+Number(n||0).toLocaleString("ja-JP");
-function todayISO(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
-function thisMonth(){return todayISO().slice(0,7);}
-function getAll(){return new Promise((resolve,reject)=>{const r=db.transaction(STORE).objectStore(STORE).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
-function save(row){return new Promise((resolve,reject)=>{const t=db.transaction(STORE,"readwrite");t.objectStore(STORE).put(row);t.oncomplete=resolve;t.onerror=()=>reject(t.error);});}
-function remove(id){return new Promise((resolve,reject)=>{const t=db.transaction(STORE,"readwrite");t.objectStore(STORE).delete(id);t.oncomplete=resolve;t.onerror=()=>reject(t.error);});}
-function replaceAll(rows){return new Promise((resolve,reject)=>{const t=db.transaction(STORE,"readwrite"),s=t.objectStore(STORE);s.clear();rows.forEach(x=>s.put(x));t.oncomplete=resolve;t.onerror=()=>reject(t.error);});}
-const $=id=>document.getElementById(id);
-
 const yen=n=>"¥"+Number(n||0).toLocaleString("ja-JP");
 
 function todayISO(){
