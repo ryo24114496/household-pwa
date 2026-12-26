@@ -107,17 +107,22 @@ function resetRecurringForm(){
   ).checked=true;
 }
 
-// 追加フォームを開く
-$("addRecurringButton").addEventListener("click",()=>{
-  resetRecurringForm();
-  $("recurringForm").hidden=false;
-  $("recurringName").focus();
-});
+// 定期項目ボタンのクリック処理
+document.addEventListener("click",event=>{
 
-// キャンセルボタン
-$("cancelRecurringButton").addEventListener("click",()=>{
-  $("recurringForm").hidden=true;
-  $("recurringForm").reset();
+  // 追加ボタン
+  if(event.target.closest("#addRecurringButton")){
+    resetRecurringForm();
+    $("recurringForm").hidden=false;
+    $("recurringName").focus();
+  }
+
+  // キャンセルボタン
+  if(event.target.closest("#cancelRecurringButton")){
+    $("recurringForm").hidden=true;
+    $("recurringForm").reset();
+  }
+
 });
 
 async function getAll(){
