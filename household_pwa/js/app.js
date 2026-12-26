@@ -445,7 +445,24 @@ async function save(row){
 
   if(error) throw error;
 }
+// 既存の収支明細を更新
+async function updateTransaction(id,row){
+  const householdId=requireHouseholdId();
 
+  const {error}=await supabaseClient
+    .from("transactions")
+    .update({
+      transaction_date:row.date,
+      type:row.type,
+      category:row.category,
+      amount:row.amount,
+      memo:row.memo||null
+    })
+    .eq("id",id)
+    .eq("household_id",householdId);
+
+  if(error) throw error;
+}
 async function remove(id){
   const householdId=requireHouseholdId();
 
@@ -576,7 +593,32 @@ function drawTransactions(rows){
  const desc=document.createElement("span");desc.className="tx-description";const cat=document.createElement("span");cat.className="tx-category";cat.textContent=row.category;desc.append(cat);
  if(row.memo){const memo=document.createElement("small");memo.className="tx-memo";memo.textContent=row.memo;desc.append(memo);}
  const amount=document.createElement("span");amount.className=`tx-amount ${row.type}`;amount.textContent=`${row.type==="income"?"+":"−"}${yen(row.amount)}`;
- const del=document.createElement("button");
+// 編集ボタン
+const edit=document.createElement("button");
+edit.className="edit-button";
+edit.type="button";
+edit.textContent="編集";
+
+edit.addEventListener("click",()=>{
+  $("entryDate").value=row.date;
+  $("category").value=row.category;
+  $("amount").value=row.amount;
+  $("memo").value=row.memo||"";
+
+  document.querySelector(
+    `input[name="type"][value="${row.type}"]`
+  ).checked=true;
+
+  $("monthPicker").value=row.date.slice(0,7);
+
+  $("entryForm").dataset.editId=row.id;
+
+  $("entryForm").scrollIntoView({
+    behavior:"smooth",
+    block:"center"
+  });
+});
+const del=document.createElement("button");
 del.className="delete-button";
 del.type="button";
 del.textContent="×";
@@ -599,7 +641,7 @@ del.addEventListener("click",async()=>{
     del.disabled=false;
   }
 });
- item.append(date,desc,amount,del);list.append(item);});
+ item.append(date,desc,amount,edit,del);list.append(item);});
 }
 $("entryForm").addEventListener("submit",async e=>{
   e.preventDefault();
