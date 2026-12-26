@@ -184,6 +184,121 @@ list.append(row);
   });
 }
 
+// 選択月の毎月金額入力項目を表示
+async function drawMonthlyRecurringItems(){
+  const list=$("monthlyRecurringList");
+  const msg=$("monthlyRecurringMessage");
+  const month=$("monthPicker").value||thisMonth();
+  const monthStart=month+"-01";
+
+  list.replaceChildren();
+  msg.textContent="";
+
+  try{
+    const householdId=requireHouseholdId();
+
+    const items=await getRecurringItems();
+
+    // 金額未設定かつ、選択月に有効な項目
+    const targets=items.filter(item=>
+      item.active&&
+      item.amount===null&&
+      item.startMonth<=monthStart&&
+      (!item.endMonth||item.endMonth>=monthStart)
+    );
+
+    // 選択月に登録済みの項目を取得
+    const {data:registered,error}=await supabaseClient
+      .from("transactions")
+      .select("recurring_item_id")
+      .eq("household_id",householdId)
+      .eq("recurring_month",monthStart);
+
+    if(error) throw error;
+
+    const registeredIds=new Set(
+      registered.map(row=>row.recurring_item_id)
+    );
+
+    const pending=targets.filter(
+      item=>!registeredIds.has(item.id)
+    );
+
+    if(!pending.length){
+      const p=document.createElement("p");
+      p.className="empty-list";
+      p.textContent="未入力の項目はありません";
+      list.append(p);
+      return;
+    }
+
+    pending.forEach(item=>{
+      const row=document.createElement("div");
+      row.className="recurring-row";
+
+      const name=document.createElement("div");
+      name.className="recurring-name";
+      name.textContent=item.name;
+
+      const amount=document.createElement("input");
+      amount.type="number";
+      amount.min="1";
+      amount.step="1";
+      amount.placeholder="金額（円）";
+      amount.inputMode="numeric";
+
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="secondary-button";
+      button.textContent="登録";
+
+      button.addEventListener("click",async()=>{
+        const value=Number(amount.value);
+
+        if(!Number.isSafeInteger(value)||value<=0){
+          alert("正しい金額を入力してください。");
+          return;
+        }
+
+        button.disabled=true;
+
+        try{
+          const {error}=await supabaseClient
+            .from("transactions")
+            .insert({
+              household_id:householdId,
+              transaction_date:monthStart,
+              type:item.type,
+              category:item.category,
+              amount:value,
+              memo:null,
+              recurring_item_id:item.id,
+              recurring_month:monthStart
+            });
+
+          if(error) throw error;
+
+          await refresh();
+
+        }catch(error){
+          console.error("Monthly recurring registration failed:",error);
+          alert("登録できませんでした。既に登録済みの場合は画面を再読み込みしてください。");
+
+        }finally{
+          button.disabled=false;
+        }
+      });
+
+      row.append(name,amount,button);
+      list.append(row);
+    });
+
+  }catch(error){
+    console.error("Monthly recurring items failed:",error);
+    msg.classList.add("error");
+    msg.textContent="毎月入力項目を取得できませんでした。";
+  }
+}
 // 定期項目フォームを初期状態にする
 function resetRecurringForm(){
   $("recurringForm").reset();
@@ -371,7 +486,8 @@ async function refresh(){
  $("incomeTotal").textContent=yen(income);$("expenseTotal").textContent=yen(expense);$("balanceTotal").textContent=(balance>0?"+":"")+yen(balance);
  $("balanceTotal").style.color=balance<0?"var(--red)":"var(--blue)";$("savingsRate").textContent=`貯蓄率 ${income?(balance/income*100).toFixed(1):"0.0"}%`;
  drawCategory(rows);drawTrend(all,month);drawTransactions(rows);
- await drawRecurringItems();
+await drawRecurringItems();
+await drawMonthlyRecurringItems();
 }
 function drawCategory(rows){
  const totals=new Map();rows.filter(x=>x.type==="expense").forEach(x=>totals.set(x.category,(totals.get(x.category)||0)+x.amount));
