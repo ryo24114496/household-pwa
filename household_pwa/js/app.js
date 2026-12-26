@@ -479,15 +479,73 @@ async function replaceAll(rows){
 
   if(error) throw error;
 }
+// 固定金額の定期項目を当月分だけ自動登録
+async function ensureMonthlyRecurringTransactions(){
+  try{
+    const householdId=requireHouseholdId();
+    const monthStart=thisMonth()+"-01";
 
+    const items=await getRecurringItems();
+
+    // 固定金額が設定されていて、当月有効な項目
+    const targets=items.filter(item=>
+      item.active&&
+      item.amount!==null&&
+      item.amount>0&&
+      item.startMonth<=monthStart&&
+      (!item.endMonth||item.endMonth>=monthStart)
+    );
+
+    for(const item of targets){
+      const {error}=await supabaseClient
+        .from("transactions")
+        .insert({
+          household_id:householdId,
+          transaction_date:monthStart,
+          type:item.type,
+          category:item.category,
+          amount:item.amount,
+          memo:null,
+          recurring_item_id:item.id,
+          recurring_month:monthStart
+        });
+
+      // 既に登録済みなら正常扱い（二重登録防止）
+      if(error&&error.code!=="23505"){
+        throw error;
+      }
+    }
+
+  }catch(error){
+    console.error("Automatic recurring registration failed:",error);
+  }
+}
 async function refresh(){
- const month=$("monthPicker").value||thisMonth(),all=await getAll(),rows=all.filter(x=>x.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
- const income=rows.filter(x=>x.type==="income").reduce((s,x)=>s+x.amount,0),expense=rows.filter(x=>x.type==="expense").reduce((s,x)=>s+x.amount,0),balance=income-expense;
- $("incomeTotal").textContent=yen(income);$("expenseTotal").textContent=yen(expense);$("balanceTotal").textContent=(balance>0?"+":"")+yen(balance);
- $("balanceTotal").style.color=balance<0?"var(--red)":"var(--blue)";$("savingsRate").textContent=`貯蓄率 ${income?(balance/income*100).toFixed(1):"0.0"}%`;
- drawCategory(rows);drawTrend(all,month);drawTransactions(rows);
-await drawRecurringItems();
-await drawMonthlyRecurringItems();
+ await ensureMonthlyRecurringTransactions();
+
+ const month=$("monthPicker").value||thisMonth();
+ const all=await getAll();
+ const rows=all.filter(x=>x.date.startsWith(month))
+   .sort((a,b)=>b.date.localeCompare(a.date));
+
+ const income=rows.filter(x=>x.type==="income")
+   .reduce((s,x)=>s+x.amount,0);
+ const expense=rows.filter(x=>x.type==="expense")
+   .reduce((s,x)=>s+x.amount,0);
+ const balance=income-expense;
+
+ $("incomeTotal").textContent=yen(income);
+ $("expenseTotal").textContent=yen(expense);
+ $("balanceTotal").textContent=(balance>0?"+":"")+yen(balance);
+ $("balanceTotal").style.color=balance<0?"var(--red)":"var(--blue)";
+ $("savingsRate").textContent=`貯蓄率 ${income?(balance/income*100).toFixed(1):"0.0"}%`;
+
+ drawCategory(rows);
+ drawTrend(all,month);
+ drawTransactions(rows);
+
+ await drawRecurringItems();
+ await drawMonthlyRecurringItems();
 }
 function drawCategory(rows){
  const totals=new Map();rows.filter(x=>x.type==="expense").forEach(x=>totals.set(x.category,(totals.get(x.category)||0)+x.amount));
