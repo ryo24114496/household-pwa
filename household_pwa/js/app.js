@@ -665,19 +665,29 @@ $("entryForm").addEventListener("submit",async e=>{
   if(submitButton) submitButton.disabled=true;
 
   try{
-    await save({
-      date,
-      type,
-      category,
-      amount,
-      memo:$("memo").value.trim()
-    });
+    const row={
+  date,
+  type,
+  category,
+  amount,
+  memo:$("memo").value.trim()
+};
+
+const editId=$("entryForm").dataset.editId;
+
+if(editId){
+  await updateTransaction(editId,row);
+  delete $("entryForm").dataset.editId;
+  msg.textContent="更新しました。";
+}else{
+  await save(row);
+  msg.textContent="登録しました。";
+}
 
     $("monthPicker").value=date.slice(0,7);
     $("amount").value="";
     $("memo").value="";
 
-    msg.textContent="登録しました。";
     await refresh();
 
   }catch(error){
