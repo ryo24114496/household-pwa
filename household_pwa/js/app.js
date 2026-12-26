@@ -89,8 +89,98 @@ async function drawRecurringItems(){
     amount.textContent=
       item.amount===null?"金額未設定":yen(item.amount);
 
-    row.append(info,amount);
-    list.append(row);
+    // 操作ボタン
+const actions=document.createElement("div");
+actions.className="recurring-actions";
+
+// 編集ボタン
+const editButton=document.createElement("button");
+editButton.type="button";
+editButton.textContent="編集";
+editButton.addEventListener("click",()=>{
+  $("recurringId").value=item.id;
+  $("recurringName").value=item.name;
+  $("recurringCategory").value=item.category;
+
+  document.querySelector(
+    `input[name="recurringType"][value="${item.type}"]`
+  ).checked=true;
+
+  $("recurringAmount").value=item.amount??"";
+  $("recurringStartMonth").value=item.startMonth.slice(0,7);
+  $("recurringEndMonth").value=item.endMonth
+    ?item.endMonth.slice(0,7)
+    :"";
+
+  $("recurringForm").hidden=false;
+  $("recurringName").focus();
+});
+
+// 停止・再開ボタン
+const toggleButton=document.createElement("button");
+toggleButton.type="button";
+toggleButton.textContent=item.active?"停止":"再開";
+
+// 削除ボタン
+const deleteButton=document.createElement("button");
+deleteButton.type="button";
+deleteButton.textContent="削除";
+deleteButton.className="delete";
+// 停止・再開処理
+toggleButton.addEventListener("click",async()=>{
+  toggleButton.disabled=true;
+
+  try{
+    const {error}=await supabaseClient
+      .from("recurring_items")
+      .update({active:!item.active})
+      .eq("id",item.id)
+      .eq("household_id",requireHouseholdId());
+
+    if(error) throw error;
+
+    await refresh();
+
+  }catch(error){
+    console.error("Recurring item update failed:",error);
+    alert("状態を変更できませんでした。");
+
+  }finally{
+    toggleButton.disabled=false;
+  }
+});
+
+// 削除処理
+deleteButton.addEventListener("click",async()=>{
+  if(!confirm(
+    `「${item.name}」を削除しますか？\n過去の明細は削除されません。`
+  )) return;
+
+  deleteButton.disabled=true;
+
+  try{
+    const {error}=await supabaseClient
+      .from("recurring_items")
+      .delete()
+      .eq("id",item.id)
+      .eq("household_id",requireHouseholdId());
+
+    if(error) throw error;
+
+    await refresh();
+
+  }catch(error){
+    console.error("Recurring item delete failed:",error);
+    alert("削除できませんでした。");
+
+  }finally{
+    deleteButton.disabled=false;
+  }
+});
+actions.append(editButton,toggleButton,deleteButton);
+
+row.append(info,amount,actions);
+list.append(row);
   });
 }
 
