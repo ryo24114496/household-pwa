@@ -125,6 +125,84 @@ document.addEventListener("click",event=>{
 
 });
 
+// 定期項目を保存
+$("recurringForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+
+  const msg=$("recurringMessage");
+  msg.className="message";
+  msg.textContent="";
+
+  const name=$("recurringName").value.trim();
+  const category=$("recurringCategory").value.trim();
+  const type=document.querySelector(
+    'input[name="recurringType"]:checked'
+  ).value;
+
+  const amountValue=$("recurringAmount").value;
+  const amount=amountValue===""?null:Number(amountValue);
+
+  const startMonth=$("recurringStartMonth").value;
+  const endMonth=$("recurringEndMonth").value;
+
+  if(!name||!category||!startMonth||
+     (amount!==null&&(!Number.isSafeInteger(amount)||amount<=0))||
+     (endMonth&&endMonth<startMonth)){
+    msg.classList.add("error");
+    msg.textContent="入力内容を確認してください。";
+    return;
+  }
+
+  const householdId=requireHouseholdId();
+  const recurringId=$("recurringId").value;
+
+  const record={
+    household_id:householdId,
+    name,
+    category,
+    type,
+    amount,
+    start_month:startMonth+"-01",
+    end_month:endMonth?endMonth+"-01":null,
+    active:true
+  };
+
+  const button=event.submitter;
+  if(button) button.disabled=true;
+
+  try{
+    let result;
+
+    if(recurringId){
+      result=await supabaseClient
+        .from("recurring_items")
+        .update(record)
+        .eq("id",recurringId)
+        .eq("household_id",householdId);
+    }else{
+      result=await supabaseClient
+        .from("recurring_items")
+        .insert(record);
+    }
+
+    if(result.error) throw result.error;
+
+    $("recurringForm").hidden=true;
+    $("recurringForm").reset();
+
+    msg.textContent="定期項目を保存しました。";
+
+    await refresh();
+
+  }catch(error){
+    console.error("Recurring item save failed:",error);
+    msg.classList.add("error");
+    msg.textContent="保存できませんでした。入力内容や通信状態を確認してください。";
+
+  }finally{
+    if(button) button.disabled=false;
+  }
+});
 async function getAll(){
   const householdId=requireHouseholdId();
 
