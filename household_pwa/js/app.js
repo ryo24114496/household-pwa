@@ -677,16 +677,18 @@ const editId=$("entryForm").dataset.editId;
 
 if(editId){
   await updateTransaction(editId,row);
-  delete $("entryForm").dataset.editId;
   msg.textContent="更新しました。";
 }else{
   await save(row);
   msg.textContent="登録しました。";
 }
 
-    $("monthPicker").value=date.slice(0,7);
-    $("amount").value="";
-    $("memo").value="";
+$("entryForm").reset();
+delete $("entryForm").dataset.editId;
+
+$("monthPicker").value=date.slice(0,7);
+$("amount").value="";
+$("memo").value="";
 
     await refresh();
 
